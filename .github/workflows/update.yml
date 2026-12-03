@@ -11,6 +11,11 @@ on:
 permissions:
   contents: write
 
+# 同一时刻只跑一个，避免两次运行互相抢推送
+concurrency:
+  group: update-playlist
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -31,7 +36,9 @@ jobs:
           git add playlist.m3u
           if git diff --staged --quiet; then
             echo "没有变化"
-          else
-            git commit -m "chore: 刷新播放列表 $(date -u +%Y-%m-%d)"
-            git push
+            exit 0
           fi
+          git commit -m "chore: 刷新播放列表 $(date -u +%Y-%m-%d)"
+          # 先同步远端，避免上一轮跑完的提交把自己顶掉
+          git pull --rebase --autostash origin main || true
+          git push
